@@ -1,0 +1,1 @@
+from app.api.modules.lesson_plan.controller import lesson_plan_router

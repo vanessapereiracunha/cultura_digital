@@ -1,0 +1,15 @@
+export {
+  createAtividadeUseCase,
+  createPlanoUseCase,
+  createSlideUseCase,
+  deleteAtividadeUseCase,
+  deletePlanoUseCase,
+  deleteSlideUseCase,
+  getMaterialsByUnitUseCase,
+  setAtividadeStatusUseCase,
+  setPlanoStatusUseCase,
+  setSlideStatusUseCase,
+  updateAtividadeUseCase,
+  updatePlanoUseCase,
+  updateSlideUseCase,
+} from "./materialsUseCases";

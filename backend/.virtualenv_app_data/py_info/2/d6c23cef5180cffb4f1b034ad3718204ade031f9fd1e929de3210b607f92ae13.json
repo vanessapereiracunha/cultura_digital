@@ -1,0 +1,66 @@
+{
+  "content": {
+    "_creators": null,
+    "architecture": 64,
+    "base_exec_prefix": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+    "base_prefix": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+    "distutils_install": {},
+    "exec_prefix": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+    "executable": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "file_system_encoding": "utf-8",
+    "free_threaded": false,
+    "has_venv": true,
+    "implementation": "CPython",
+    "max_size": 9223372036854775807,
+    "original_executable": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "os": "nt",
+    "path": [
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python39\\lib\\site-packages\\virtualenv\\discovery",
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\python311.zip",
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\DLLs",
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\Lib",
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+      "C:\\Users\\infor\\AppData\\Roaming\\Python\\Python311\\site-packages",
+      "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\site-packages"
+    ],
+    "platform": "win32",
+    "prefix": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+    "real_prefix": null,
+    "stdout_encoding": "utf-8",
+    "sysconfig": {
+      "makefile_filename": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\config\\Makefile"
+    },
+    "sysconfig_paths": {
+      "data": "{base}",
+      "include": "{installed_base}/Include",
+      "platlib": "{base}/Lib/site-packages",
+      "platstdlib": "{base}/Lib",
+      "purelib": "{base}/Lib/site-packages",
+      "scripts": "{base}/Scripts",
+      "stdlib": "{installed_base}/Lib"
+    },
+    "sysconfig_scheme": "venv",
+    "sysconfig_vars": {
+      "PYTHONFRAMEWORK": null,
+      "base": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311",
+      "installed_base": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311"
+    },
+    "system_executable": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "system_stdlib": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\Lib",
+    "system_stdlib_platform": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\Lib",
+    "tcl_lib": null,
+    "tk_lib": null,
+    "version": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "version_info": {
+      "major": 3,
+      "micro": 9,
+      "minor": 11,
+      "releaselevel": "final",
+      "serial": 0
+    },
+    "version_nodot": "311"
+  },
+  "hash": "c078e14b7735c240f0e299a1b3084150245ad468869ea0bfc9aaaeea5591e305",
+  "path": "C:\\Users\\infor\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+  "st_mtime": 1712072600.0
+}

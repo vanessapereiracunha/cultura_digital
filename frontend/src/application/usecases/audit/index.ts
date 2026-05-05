@@ -1,0 +1,1 @@
+export { RegisterAuditUseCase } from './registerAuditUseCase';

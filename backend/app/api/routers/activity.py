@@ -1,0 +1,1 @@
+from app.api.modules.activity.controller import activity_router
