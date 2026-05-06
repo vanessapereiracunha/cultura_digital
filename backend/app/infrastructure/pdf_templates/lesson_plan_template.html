@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plano de Aula (Exemplo Preenchido)</title>
+<style>
+
+  /* ============================================================
+     RESET GERAL
+  ============================================================ */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* ============================================================
+     BODY — fundo cinza-bege, conteúdo centralizado
+  ============================================================ */
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11pt;
+    background: #d0c9b8;
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+  }
+
+  /* ============================================================
+     PÁGINA — simula folha A4
+  ============================================================ */
+  .page {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 18mm 20mm 18mm 20mm;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.18);
+  }
+
+  /* ============================================================
+     CABEÇALHO — igual ao template da prova
+     Logo esquerda | Texto central | Logo direita
+  ============================================================ */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .header-logo-left img,
+  .header-logo-right img {
+    height: 80px;
+    object-fit: contain;
+  }
+
+  .header-text {
+    text-align: center;
+    flex: 1;
+    padding: 0 12px;
+  }
+
+  .header-text p {
+    line-height: 1.5;
+    font-size: 10.5pt;
+  }
+
+  .header-text .bold { font-weight: bold; }
+
+  /* ============================================================
+     TABELA DE METADADOS
+     Linha única com: Título | Disciplina | Série | Duração
+     Campos em branco para serem preenchidos dinamicamente.
+  ============================================================ */
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+    margin-bottom: 16px;
+  }
+
+  .meta-table td {
+    border: 1px solid #222;
+    padding: 4px 8px;
+    vertical-align: top;
+  }
+
+  .meta-table .meta-label {
+    font-weight: bold;
+    white-space: nowrap;
+    background: #f0f0f0;
+    width: 1%;
+  }
+
+  .meta-table .meta-value {
+    min-width: 60px;
+  }
+
+  /* ============================================================
+     SEÇÕES DO PLANO DE AULA
+     Cada seção tem um título em destaque e um bloco de conteúdo.
+  ============================================================ */
+  .secao {
+    margin-bottom: 14px;
+    break-inside: avoid;
+  }
+
+  .secao-titulo {
+    font-size: 11pt;
+    font-weight: bold;
+    background: #222;
+    color: white;
+    padding: 3px 8px;
+    margin-bottom: 0;
+    letter-spacing: 0.3px;
+  }
+
+  .secao-corpo {
+    border: 1px solid #222;
+    border-top: none;
+    padding: 6px 8px;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    min-height: 36px;
+  }
+
+  /* ============================================================
+     LISTA DENTRO DE SEÇÕES
+  ============================================================ */
+  .secao-corpo ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .secao-corpo ul li {
+    padding: 2px 0 2px 14px;
+    position: relative;
+  }
+
+  .secao-corpo ul li::before {
+    content: "–";
+    position: absolute;
+    left: 0;
+    color: #555;
+  }
+
+  /* ============================================================
+     ESTRATÉGIAS DE ENSINO
+  ============================================================ */
+  .estrategia-item {
+    margin-bottom: 6px;
+  }
+
+  .estrategia-item .etapa {
+    font-weight:normal;
+    }
+
+  /* ============================================================
+     HABILIDADES BNCC
+  ============================================================ */
+  .bncc-item {
+    margin-bottom: 6px;
+  }
+
+  .bncc-item .codigo {
+    font-weight: bold;
+    font-family: 'Courier New', monospace;
+    font-size: 10pt;
+    color: #333;
+  }
+
+  @media print {
+    html, body {
+      background: white !important;
+    }
+    body {
+      padding: 0 !important;
+      display: block !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      box-shadow: none !important;
+      width: auto !important;
+      min-height: auto !important;
+      padding: 12mm 15mm !important;
+    }
+    .secao-titulo {
+      background: #222 !important;
+      color: white !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .meta-table .meta-label {
+      background: #f0f0f0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .meta-table td,
+    .secao-corpo {
+      border-color: #222 !important;
+    }
+  }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-logo-left">
+      <img src="{{PAPEL_TIMBRADO_DATA_URL}}" alt="Papel timbrado">
+    </div>
+    <div class="header-text">
+      <p class="bold">Cultura Digital</p>
+      <p class="bold">Plano de Aula</p>
+      <p>{{MUNICIPIO_UF}}</p>
+    </div>
+    <div class="header-logo-right"></div>
+  </div>
+
+  <table class="meta-table">
+    <tbody>
+      <tr>
+        <td colspan="6"><strong>Título:</strong> {{PLANO_TITULO}}</td>
+      </tr>
+      <tr>
+        <td colspan="2"><strong>Disciplina:</strong> {{DISCIPLINA}}</td>
+        <td colspan="2"><strong>Série / Ano:</strong> {{PLANO_SERIE_ANO}}</td>
+        <td colspan="2"><strong>Duração:</strong> {{PLANO_DURACAO}}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="secao">
+    <div class="secao-titulo">Objetivos</div>
+    <div class="secao-corpo">
+{{OBJETIVOS_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Conteúdo Programático</div>
+    <div class="secao-corpo">
+{{CONTEUDO_PROGRAMATICO_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Estratégias de Ensino</div>
+    <div class="secao-corpo">
+{{ESTRATEGIAS_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Habilidades BNCC</div>
+    <div class="secao-corpo">
+{{BNCC_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Avaliação</div>
+    <div class="secao-corpo">
+{{AVALIACAO_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Recursos</div>
+    <div class="secao-corpo">
+{{RECURSOS_HTML}}
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Referências</div>
+    <div class="secao-corpo">
+{{REFERENCIAS_HTML}}
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -80,6 +80,76 @@ def _resolve_municipality_id_from_unit(unit_id: str) -> str | None:
     return municipio_id
 
 
+def _resolve_pdf_context_from_unit(unit_id: str) -> dict[str, str | None]:
+    unit_response = (
+        supabase.table("unidades")
+        .select("disciplina_id")
+        .eq("id", unit_id)
+        .limit(1)
+        .execute()
+    )
+    unit_rows = extract_response_data(unit_response) or []
+    if not unit_rows:
+        return {}
+    disciplina_id = unit_rows[0].get("disciplina_id")
+    if not isinstance(disciplina_id, str) or not disciplina_id.strip():
+        return {}
+
+    disciplina_response = (
+        supabase.table("disciplinas")
+        .select("nome, professor_id")
+        .eq("id", disciplina_id)
+        .limit(1)
+        .execute()
+    )
+    disciplina_rows = extract_response_data(disciplina_response) or []
+    if not disciplina_rows:
+        return {}
+    professor_id = disciplina_rows[0].get("professor_id")
+    discipline_name = disciplina_rows[0].get("nome")
+
+    professor_name: str | None = None
+    municipality_id: str | None = None
+    if isinstance(professor_id, str) and professor_id.strip():
+        usuario_response = (
+            supabase.table("usuario")
+            .select("nome, municipio_id")
+            .eq("id", professor_id)
+            .limit(1)
+            .execute()
+        )
+        usuario_rows = extract_response_data(usuario_response) or []
+        professor_name = usuario_rows[0].get("nome") if usuario_rows else None
+        municipio_id = usuario_rows[0].get("municipio_id") if usuario_rows else None
+        if isinstance(municipio_id, str) and municipio_id.strip():
+            municipality_id = municipio_id
+        else:
+            municipality_id = _resolve_municipality_id_from_unit(unit_id)
+
+    municipality_name: str | None = None
+    municipality_state: str | None = None
+    if isinstance(municipality_id, str) and municipality_id.strip():
+        municipio_response = (
+            supabase.table("municipio")
+            .select("nome, uf")
+            .eq("id", municipality_id)
+            .limit(1)
+            .execute()
+        )
+        municipio_rows = extract_response_data(municipio_response) or []
+        if municipio_rows:
+            municipality_name = municipio_rows[0].get("nome")
+            municipality_state = municipio_rows[0].get("uf")
+
+    return {
+        "disciplineName": str(discipline_name or "").strip() or None,
+        "teacherName": str(professor_name or "").strip() or None,
+        "municipalityId": municipality_id if isinstance(municipality_id, str) and municipality_id.strip() else None,
+        "municipalityName": str(municipality_name or "").strip() or None,
+        "municipalityState": str(municipality_state or "").strip() or None,
+    }
+
+
 async def generate_lesson_plan_data(request: LessonPlanRequest) -> dict:
     response = await LessonPlanService.generate_plan(request)
 
@@ -225,6 +295,11 @@ def get_lesson_plan_pdf(plan_id: str, requester_municipality_id: str | None = No
     if not row:
         raise AppError("Plano de aula não encontrado", status_code=404, error_code="NOT_FOUND")
 
+    unit_id = row.get("unidade_id")
+    ctx: dict[str, str | None] = {}
+    if isinstance(unit_id, str) and unit_id.strip():
+        ctx = _resolve_pdf_context_from_unit(unit_id)
+
     content = {
         "titulo": row.get("titulo") or "Plano de Aula",
         "duracao": row.get("duracao") or "",
@@ -236,13 +311,13 @@ def get_lesson_plan_pdf(plan_id: str, requester_municipality_id: str | None = No
         "avaliacao": row.get("avaliacao") or "",
         "recursos": row.get("recursos") or [],
         "referencias": row.get("referencias") or [],
+        "disciplineName": ctx.get("disciplineName"),
+        "teacherName": ctx.get("teacherName"),
+        "municipalityName": ctx.get("municipalityName"),
+        "municipalityState": ctx.get("municipalityState"),
     }
 
-    municipality_id = requester_municipality_id
-    if not municipality_id:
-        unit_id = row.get("unidade_id")
-        if isinstance(unit_id, str) and unit_id.strip():
-            municipality_id = _resolve_municipality_id_from_unit(unit_id)
+    municipality_id = ctx.get("municipalityId") or requester_municipality_id
 
     letterhead_path = get_letterhead_local_path(municipality_id)
 

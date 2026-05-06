@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import base64
+import html as html_lib
 import re
+import sys
 from pathlib import Path
 from typing import Any, List
 
@@ -27,6 +31,258 @@ _ALT_PREFIX_RE = re.compile(r"^\s*(?:\(?[A-Da-d]\)?\s*[\)\.\:\-]?\s+)+")
 _DEFAULT_HEADER_HEIGHT = 28.0
 _DEFAULT_LOGO_HEIGHT = 18.0
 _MAX_LETTERHEAD_HEIGHT = 60.0
+
+
+def _ensure_playwright_subprocess_support() -> None:
+    if sys.platform != "win32":
+        return
+    try:
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    except Exception:
+        return
+
+
+def _escape_html(value: Any) -> str:
+    return html_lib.escape("" if value is None else str(value), quote=True)
+
+
+def _file_to_data_url(path: str | None) -> str | None:
+    if not path:
+        return None
+    try:
+        p = Path(path)
+        if not p.exists() or not p.is_file():
+            return None
+        data = p.read_bytes()
+    except Exception:
+        return None
+
+    suffix = p.suffix.lower().lstrip(".")
+    mime = {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "gif": "image/gif",
+        "svg": "image/svg+xml",
+    }.get(suffix, "application/octet-stream")
+    b64 = base64.b64encode(data).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def _render_html_to_pdf_bytes(html_content: str) -> bytes:
+    _ensure_playwright_subprocess_support()
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as exc:
+        raise RuntimeError("Dependência playwright não está instalada") from exc
+
+    if not isinstance(html_content, str) or not html_content.strip():
+        raise RuntimeError("HTML vazio")
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+
+        page.set_content(html_content, wait_until="domcontentloaded")
+        page.emulate_media(media="print")
+        page.evaluate("() => (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve()")
+        page.wait_for_timeout(200)
+
+        pdf_bytes = page.pdf(
+            format="A4",
+            print_background=True,
+            prefer_css_page_size=True,
+            margin={"top": "0mm", "right": "0mm", "bottom": "0mm", "left": "0mm"},
+        )
+
+        context.close()
+        browser.close()
+
+    if not isinstance(pdf_bytes, (bytes, bytearray)):
+        raise RuntimeError("Falha ao gerar PDF")
+    return bytes(pdf_bytes)
+
+
+def _build_location_line(municipality_name: Any, municipality_state: Any) -> str:
+    name = ("" if municipality_name is None else str(municipality_name)).strip()
+    state = ("" if municipality_state is None else str(municipality_state)).strip()
+    if name and state:
+        return f"{name} - {state}"
+    return name or state
+
+
+def _read_template(template_name: str) -> str:
+    root = Path(__file__).resolve().parent / "pdf_templates"
+    path = root / template_name
+    return path.read_text(encoding="utf-8")
+
+
+def _apply_placeholders(template: str, values: dict[str, str]) -> str:
+    out = template
+    for key, value in values.items():
+        out = out.replace(f"{{{{{key}}}}}", value)
+    return out
+
+
+def _render_list_ul(values: list[Any]) -> str:
+    items = [v for v in values if v is not None and str(v).strip()]
+    if not items:
+        return "<ul><li>-</li></ul>"
+    li = "".join([f"<li>{_escape_html(v)}</li>" for v in items])
+    return f"<ul>{li}</ul>"
+
+
+_BNCC_CODE_RE = re.compile(r"^\s*([A-Z]{2}\d{2}[A-Z]{2}\d{2,})\s*(?:[\-—–]\s*)?(.*)$")
+
+
+def _render_bncc_ul(values: list[Any]) -> str:
+    items = [v for v in values if v is not None and str(v).strip()]
+    if not items:
+        return "<ul><li class=\"bncc-item\">-</li></ul>"
+
+    out: list[str] = []
+    for raw in items:
+        text = str(raw).strip()
+        m = _BNCC_CODE_RE.match(text)
+        if m:
+            code = m.group(1)
+            rest = (m.group(2) or "").strip()
+            if rest:
+                out.append(
+                    f"<li class=\"bncc-item\"><span class=\"codigo\">{_escape_html(code)}</span> — {_escape_html(rest)}</li>"
+                )
+            else:
+                out.append(f"<li class=\"bncc-item\"><span class=\"codigo\">{_escape_html(code)}</span></li>")
+        else:
+            out.append(f"<li class=\"bncc-item\">{_escape_html(text)}</li>")
+    return f"<ul>{''.join(out)}</ul>"
+
+
+def _render_strategies_ul(values: list[Any]) -> str:
+    items = [v for v in values if v is not None and str(v).strip()]
+    if not items:
+        return "<ul><li class=\"estrategia-item\">-</li></ul>"
+
+    out: list[str] = []
+    for raw in items:
+        text = str(raw).strip()
+        if ":" in text and text.index(":") <= 60:
+            etapa, rest = text.split(":", 1)
+            out.append(
+                f"<li class=\"estrategia-item\"><span class=\"etapa\">{_escape_html(etapa.strip())}:</span>{_escape_html(rest)}</li>"
+            )
+        else:
+            out.append(f"<li class=\"estrategia-item\">{_escape_html(text)}</li>")
+    return f"<ul>{''.join(out)}</ul>"
+
+
+def _activity_questions_to_html(questions: list[Any]) -> str:
+    q_blocks: list[str] = []
+    for idx, q in enumerate(questions, start=1):
+        if not isinstance(q, dict):
+            continue
+        enunciado = _escape_html(q.get("enunciado") or "")
+        alternatives = _normalize_alternatives(list(q.get("alternativas") or []))
+        alts_html = ""
+        if alternatives:
+            li = "".join(
+                [
+                    f"<li><span class=\"letra\">{chr(ord('A') + i)}.</span><span>{_escape_html(alt)}</span></li>"
+                    for i, alt in enumerate(alternatives)
+                ]
+            )
+            alts_html = f"<ul class=\"alternativas\">{li}</ul>"
+
+        q_blocks.append(
+            f"""
+    <div class="questao">
+      <p class="questao-titulo">
+        <span class="questao-num">{idx}.</span>
+        <span>{enunciado}</span>
+      </p>
+      {alts_html}
+    </div>
+""".strip("\n")
+        )
+    return "\n".join(q_blocks)
+
+
+def _activity_answer_key_placeholders(question_count: int) -> tuple[str, str]:
+    th = "".join([f"          <th>{i}</th>" for i in range(1, max(0, question_count) + 1)])
+    td = "".join(["          <td></td>" for _ in range(max(0, question_count))])
+    return th, td
+
+
+def _render_activity_template_html(content: dict, letterhead_path: str | None) -> str:
+    template = _read_template("activity_template.html")
+    discipline = content.get("disciplineName") or content.get("disciplina") or ""
+    teacher = content.get("teacherName") or content.get("professorName") or ""
+    municipality_name = content.get("municipalityName") or content.get("municipio") or ""
+    municipality_state = content.get("municipalityState") or content.get("municipioUf") or ""
+    location_line = _build_location_line(municipality_name, municipality_state)
+
+    questions = list(content.get("questions") or [])
+    q_html = _activity_questions_to_html(questions)
+    count = len([q for q in questions if isinstance(q, dict)])
+    th, td = _activity_answer_key_placeholders(count)
+
+    letterhead_url = _file_to_data_url(letterhead_path) or ""
+
+    return _apply_placeholders(
+        template,
+        {
+            "PAPEL_TIMBRADO_DATA_URL": _escape_html(letterhead_url),
+            "MUNICIPIO_UF": _escape_html(location_line),
+            "DISCIPLINA": _escape_html(discipline),
+            "PROFESSOR": _escape_html(teacher),
+            "QUESTOES_HTML": q_html,
+            "GABARITO_TH_HTML": th,
+            "GABARITO_TD_HTML": td,
+        },
+    )
+
+
+def _render_lesson_plan_template_html(content: dict, letterhead_path: str | None) -> str:
+    template = _read_template("lesson_plan_template.html")
+    title = content.get("titulo") or "Plano de Aula"
+    discipline = content.get("disciplineName") or content.get("disciplina") or ""
+    municipality_name = content.get("municipalityName") or content.get("municipio") or ""
+    municipality_state = content.get("municipalityState") or content.get("municipioUf") or ""
+    location_line = _build_location_line(municipality_name, municipality_state)
+
+    objetivos = list(content.get("objetivos") or [])
+    conteudo = list(content.get("conteudoProgramatico") or [])
+    estrategias = list(content.get("estrategiasEnsino") or [])
+    bncc = list(content.get("bncc") or [])
+    recursos = list(content.get("recursos") or [])
+    referencias = list(content.get("referencias") or [])
+    avaliacao = content.get("avaliacao") or "-"
+
+    serie_ano = content.get("serieAno") or "-"
+    duracao = content.get("duracao") or "-"
+
+    letterhead_url = _file_to_data_url(letterhead_path) or ""
+
+    return _apply_placeholders(
+        template,
+        {
+            "PAPEL_TIMBRADO_DATA_URL": _escape_html(letterhead_url),
+            "MUNICIPIO_UF": _escape_html(location_line),
+            "DISCIPLINA": _escape_html(discipline),
+            "PLANO_TITULO": _escape_html(title),
+            "PLANO_SERIE_ANO": _escape_html(serie_ano),
+            "PLANO_DURACAO": _escape_html(duracao),
+            "OBJETIVOS_HTML": _render_list_ul(objetivos),
+            "CONTEUDO_PROGRAMATICO_HTML": _render_list_ul(conteudo),
+            "ESTRATEGIAS_HTML": _render_strategies_ul(estrategias),
+            "BNCC_HTML": _render_bncc_ul(bncc),
+            "AVALIACAO_HTML": _escape_html(avaliacao),
+            "RECURSOS_HTML": _render_list_ul(recursos),
+            "REFERENCIAS_HTML": _render_list_ul(referencias),
+        },
+    )
 
 
 def _get_image_px_size(path: str) -> tuple[int, int] | None:
@@ -207,7 +463,7 @@ def _write_answer_key_grid(pdf: FPDF, entries: List[str], columns: int = 4) -> N
             pdf.ln(row_height)
 
 
-def lesson_plan_to_pdf_bytes(
+def _lesson_plan_to_pdf_bytes_fpdf(
     content: dict,
     letterhead_path: str | None = None,
     logo_path: str | None = None,
@@ -242,7 +498,19 @@ def lesson_plan_to_pdf_bytes(
     return bytes(pdf.output(dest="S"))
 
 
-def activity_to_pdf_bytes(
+def lesson_plan_to_pdf_bytes(
+    content: dict,
+    letterhead_path: str | None = None,
+    logo_path: str | None = None,
+) -> bytes:
+    try:
+        html_content = _render_lesson_plan_template_html(content, letterhead_path=letterhead_path)
+        return _render_html_to_pdf_bytes(html_content)
+    except Exception:
+        return _lesson_plan_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path)
+
+
+def _activity_to_pdf_bytes_fpdf(
     content: dict,
     letterhead_path: str | None = None,
     logo_path: str | None = None,
@@ -298,6 +566,18 @@ def activity_to_pdf_bytes(
     _write_answer_key_grid(pdf, answer_key, columns=4)
 
     return bytes(pdf.output(dest="S"))
+
+
+def activity_to_pdf_bytes(
+    content: dict,
+    letterhead_path: str | None = None,
+    logo_path: str | None = None,
+) -> bytes:
+    try:
+        html_content = _render_activity_template_html(content, letterhead_path=letterhead_path)
+        return _render_html_to_pdf_bytes(html_content)
+    except Exception:
+        return _activity_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path)
 
 
 def letterhead_template_to_pdf_bytes() -> bytes:

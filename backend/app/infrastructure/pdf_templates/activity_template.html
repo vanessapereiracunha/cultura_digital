@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avaliação UTFPR</title>
+<style>
+
+  /* ============================================================
+     RESET GERAL
+     Remove margens e paddings padrão do navegador e define
+     box-sizing para facilitar cálculo de larguras.
+  ============================================================ */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* ============================================================
+     BODY
+     Fundo cinza-bege para simular papel sobre mesa.
+     O conteúdo é centralizado horizontalmente.
+  ============================================================ */
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11pt;
+    background: #d0c9b8;
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+  }
+
+  /* ============================================================
+     PÁGINA
+     Simula uma folha A4 (210mm x 297mm) com sombra.
+     Ao imprimir, a sombra some (ver @media print no final).
+  ============================================================ */
+  .page {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 18mm 20mm 18mm 20mm;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.18);
+  }
+
+  /* ============================================================
+     CABEÇALHO
+     Três blocos em linha: logo esquerda | texto central | logo direita.
+     Usa flexbox para distribuição e alinhamento.
+  ============================================================ */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .header-logo-left img,
+  .header-logo-right img {
+    height: 80px;
+    object-fit: contain; /* mantém proporção sem distorcer */
+  }
+
+  .header-text {
+    text-align: center;
+    flex: 1;               /* ocupa o espaço restante entre as logos */
+    padding: 0 12px;
+  }
+
+  .header-text p {
+    line-height: 1.5;
+    font-size: 10.5pt;
+  }
+
+  .header-text .bold { font-weight: bold; }
+
+  /* ============================================================
+     TABELA DE INFORMAÇÕES DO ALUNO
+     Estrutura de 4 colunas:
+       [Label] [Valor/Campo] [Extra] [Nota da Avaliação]
+     A coluna "Nota da Avaliação" usa rowspan=4 para abranger
+     as linhas de Aluno, Disciplina, Professor e Data.
+  ============================================================ */
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    margin-bottom: 18px;
+  }
+
+  .info-table td {
+    border: 1px solid #222;
+    padding: 2px 5px;
+    vertical-align: top;
+  }
+
+  /* Labels em negrito e sem quebra de linha */
+  .info-table .label {
+    font-weight: bold;
+    white-space: nowrap;
+  }
+
+  /* Larguras das colunas definidas via <colgroup> no HTML */
+  .col-label { width: 13%; }
+  .col-valor { width: 31%; }
+  .col-extra { width: 15%; }
+  .col-nota  { width: 41%; }
+
+  /* ============================================================
+     BLOCO DE ORIENTAÇÕES GERAIS
+     Linhas dentro da tabela de info, mas sem bordas horizontais
+     internas — apenas bordas laterais e a borda superior/inferior
+     do bloco todo (controladas pelas classes .border-top e .border-bot).
+  ============================================================ */
+  .orientacoes td {
+    font-size: 11pt;
+    border: 1px solid #222;  /* bordas laterais mantidas */
+    border-top: none;        /* sem linha entre cada orientação */
+    border-bottom: none;
+    padding: 1px 5px;
+    background: white;
+  }
+
+  /* Aplica borda superior apenas na primeira linha do bloco */
+  .orientacoes td.border-top { border-top: 1px solid #222; }
+
+  /* Aplica borda inferior apenas na última linha do bloco */
+  .orientacoes td.border-bot { border-bottom: 1px solid #222; }
+
+  /* ============================================================
+     ÁREA DE QUESTÕES
+     Layout em duas colunas usando CSS Multi-column.
+     - column-rule: linha divisória fina entre as colunas
+     - column-gap: 0 (o padding interno das questões faz o espaço)
+     - column-fill: balance — distribui as questões igualmente
+  ============================================================ */
+  .questoes {
+    margin-top: 8px;
+    column-count: 2;
+    column-gap: 0;
+    column-rule: 1px solid #aaa; /* linha separadora entre colunas */
+    column-fill: balance;        /* equilibra altura das colunas */
+  }
+
+  /* ============================================================
+     QUESTÃO INDIVIDUAL
+     - break-inside: avoid-column — tenta manter a questão inteira
+       numa mesma coluna, mas se for grande demais ela quebra
+       naturalmente para a próxima coluna (comportamento desejado).
+     - padding lateral cria o espaço visual em relação à linha divisória.
+  ============================================================ */
+  .questao {
+    break-inside: avoid-column;
+    -webkit-column-break-inside: avoid; /* compatibilidade Safari */
+    page-break-inside: avoid;           /* compatibilidade legada */
+    margin-bottom: 18px;
+    padding: 0 16px;
+  }
+
+  /* Título da questão: número fixo + texto fluido lado a lado */
+  .questao-titulo {
+    font-size: 10.5pt;
+    margin-bottom: 6px;
+    display: flex;
+    gap: 6px;
+  }
+
+  /* Número da questão não encolhe */
+  .questao-num {
+    flex-shrink: 0;
+    min-width: 18px;
+  }
+
+  /* ============================================================
+     ALTERNATIVAS
+     Recuo de 24px alinha as alternativas com o texto do enunciado
+     (após o número da questão).
+  ============================================================ */
+  .alternativas {
+    list-style: none;
+    padding-left: 24px;
+  }
+
+  .alternativas li {
+    font-size: 10.5pt;
+    margin-bottom: 3px;
+    display: flex;
+    gap: 4px;
+  }
+
+  /* Letra da alternativa não encolhe */
+  .alternativas li span.letra {
+    flex-shrink: 0;
+    min-width: 18px;
+  }
+
+  /* ============================================================
+     GABARITO
+     Centralizado na página.
+     break-before: page garante que sempre comece numa nova página
+     ao imprimir ou salvar como PDF.
+  ============================================================ */
+  .gabarito {
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    break-before: page; /* SEMPRE nova página ao imprimir/PDF */
+  }
+
+  .gabarito-titulo {
+    font-size: 10.5pt;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+
+  /* Tabela do gabarito: questões na horizontal, uma linha de resposta */
+  .gabarito-table {
+    border-collapse: collapse;
+    font-size: 10pt;
+    margin-top: 8px;
+  }
+
+  .gabarito-table th,
+  .gabarito-table td {
+    border: 1px solid #222;
+    padding: 6px 12px;
+    text-align: center;
+  }
+
+  /* Cabeçalho com fundo cinza claro */
+  .gabarito-table th {
+    font-weight: bold;
+    background: #cfcfcf;
+  }
+
+  /* Células de resposta com tamanho mínimo para escrita */
+  .gabarito-table td {
+    min-width: 40px;
+    height: 28px;
+  }
+
+  /* ============================================================
+     MÍDIA DE IMPRESSÃO / SALVAR COMO PDF
+     Remove elementos visuais desnecessários (fundo, sombra)
+     e ajusta o padding para impressão real em papel.
+     O gabarito sempre começa em nova página.
+  ============================================================ */
+  @media print {
+    html, body {
+      background: white !important;
+    }
+    body {
+      padding: 0 !important;
+      display: block !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      box-shadow: none !important;
+      width: auto !important;
+      min-height: auto !important;
+      padding: 12mm 15mm !important;
+    }
+    .gabarito {
+      break-before: page;
+    }
+  }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ══════════════════════════════════════════════════════════
+       CABEÇALHO
+       Substitua os atributos src das imagens pelos caminhos
+       reais dos seus arquivos de logo. Exemplo:
+         src="./imagens/brasao.png"
+         src="./imagens/logo-escola.png"
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="header">
+    <div class="header-logo-left">
+      <img src="{{PAPEL_TIMBRADO_DATA_URL}}" alt="Papel timbrado">
+    </div>
+    <div class="header-text">
+      <p class="bold">Cultura Digital</p>
+      <p class="bold">Atividade Avaliativa</p>
+      <p>{{MUNICIPIO_UF}}</p>
+    </div>
+    <div class="header-logo-right"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       TABELA DE INFORMAÇÕES
+       Estrutura de 4 colunas com rowspan na célula "Nota".
+       Para alterar os textos fixos das orientações, edite
+       diretamente as linhas <tr class="orientacoes">.
+  ═══════════════════════════════════════════════════════════ -->
+  <table class="info-table">
+    <colgroup>
+      <col class="col-label">
+      <col class="col-valor">
+      <col class="col-extra">
+      <col class="col-nota">
+    </colgroup>
+    <tbody>
+
+      <!-- Linha 1: Campo Aluno + célula "Nota da Avaliação" (rowspan 4) -->
+      <tr>
+        <td colspan="3" class="label">Aluno:</td>
+        <td rowspan="4" style="font-weight:bold; font-size:11pt; vertical-align:top; text-align:left;">
+          Nota da Avaliação:
+        </td>
+      </tr>
+
+      <!-- Linha 2: Disciplina — border-right/left removidas para campo unificado -->
+      <tr>
+        <td class="label" style="border-right: none;">Disciplina:</td>
+        <td colspan="2" style="border-left: none;">{{DISCIPLINA}}</td>
+      </tr>
+
+      <!-- Linha 3: Professor -->
+      <tr>
+        <td class="label" style="border-right: none;">Professor:</td>
+        <td colspan="2" style="border-left: none;">{{PROFESSOR}}</td>
+      </tr>
+
+      <!-- Linha 4: Data -->
+      <tr>
+        <td class="label" style="border-right: none;">Data:</td>
+        <td colspan="2" style="border-left: none;"></td>
+      </tr>
+
+      <!-- Orientações: primeira linha com border-top (fecha o bloco acima) -->
+      <tr class="orientacoes">
+        <td colspan="4" class="border-top" style="font-weight:bold;">ORIENTAÇÕES GERAIS:</td>
+      </tr>
+      <tr class="orientacoes">
+        <td colspan="4">1 - <strong>DESLIGUE E GUARDE O CELULAR</strong>. Preencha seu nome e número de registro acadêmico.</td>
+      </tr>
+      <tr class="orientacoes">
+        <td colspan="4">2 - A interpretação das questões é parte do processo de avaliação, não sendo permitidas consultas ou comunicação entre alunos.</td>
+      </tr>
+      <tr class="orientacoes">
+        <td colspan="4">3 - Esta avaliação deve ser preenchida à caneta. As questões objetivas podem ser assinaladas diretamente nesta folha de avaliação.</td>
+      </tr>
+      <!-- Última linha de orientação com border-bot (fecha o bloco abaixo) -->
+      <tr class="orientacoes">
+        <td colspan="4" class="border-bot">As questões dissertativas devem ser respondidas no papel almaço.</td>
+      </tr>
+
+    </tbody>
+  </table>
+
+  <!-- ══════════════════════════════════════════════════════════
+       QUESTÕES
+       Cada questão é um <div class="questao">.
+       Para adicionar mais questões, copie um bloco .questao
+       e ajuste o número e os textos.
+       Para adicionar questões dissertativas, crie um <div class="questao">
+       sem a <ul class="alternativas"> e adicione um campo de resposta.
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="questoes">
+{{QUESTOES_HTML}}
+  </div><!-- fim .questoes -->
+
+  <!-- ══════════════════════════════════════════════════════════
+       GABARITO
+       Sempre iniciará em nova página ao imprimir ou salvar PDF.
+       A tabela é horizontal: números das questões na linha de
+       cabeçalho, e a linha "A" abaixo para o professor preencher.
+       Para mais questões, adicione <th>N</th> no cabeçalho
+       e um <td></td> correspondente na linha de resposta.
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="gabarito">
+    <p class="gabarito-titulo">Gabarito do Aluno</p>
+    <table class="gabarito-table">
+      <tbody>
+        <!-- Linha de cabeçalho: rótulo "Q" + números das questões -->
+        <tr>
+          <th style="width: 40px;">Q</th>
+{{GABARITO_TH_HTML}}
+        </tr>
+        <!-- Linha de resposta: células em branco para preenchimento -->
+        <tr>
+          <th>R</th>
+{{GABARITO_TD_HTML}}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div><!-- fim .page -->
+</body>
+</html>
