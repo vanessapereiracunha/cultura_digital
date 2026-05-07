@@ -247,7 +247,7 @@ def set_activity_status_data(activity_id: str, status: str) -> dict:
     return {"updated": True, "id": activity_id, "status": status}
 
 
-def get_activity_pdf(activity_id: str, requester_municipality_id: str | None = None) -> tuple[bytes, str]:
+def get_activity_pdf(activity_id: str, requester_municipality_id: str | None = None) -> tuple[bytes, str, str]:
     row = MaterialsPersistence.get_activity_by_id(activity_id)
     if not row:
         raise AppError("Atividade não encontrada", status_code=404, error_code="NOT_FOUND")
@@ -273,7 +273,5 @@ def get_activity_pdf(activity_id: str, requester_municipality_id: str | None = N
 
     letterhead_path = get_letterhead_local_path(municipality_id)
 
-    return (
-        activity_to_pdf_bytes(content, letterhead_path=letterhead_path, logo_path=None),
-        f"atividade_{activity_id}.pdf",
-    )
+    pdf_bytes, renderer = activity_to_pdf_bytes(content, letterhead_path=letterhead_path, logo_path=None)
+    return (pdf_bytes, f"atividade_{activity_id}.pdf", renderer)

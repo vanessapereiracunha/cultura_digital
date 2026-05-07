@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from functools import partial
 from io import BytesIO
 
+import anyio
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
@@ -98,7 +100,9 @@ async def preview_document_pdf(municipality_id: str, http_request: Request):
         "referencias": ["Referência 1"],
     }
 
-    pdf_bytes = lesson_plan_to_pdf_bytes(content, letterhead_path=letterhead_path, logo_path=None)
+    pdf_bytes, renderer = await anyio.to_thread.run_sync(
+        partial(lesson_plan_to_pdf_bytes, content, letterhead_path=letterhead_path, logo_path=None)
+    )
     filename = f"preview-{municipality_id}.pdf"
     return StreamingResponse(
         BytesIO(pdf_bytes),
@@ -107,6 +111,7 @@ async def preview_document_pdf(municipality_id: str, http_request: Request):
             "Content-Disposition": f'inline; filename="{filename}"',
             "Cache-Control": "no-store",
             "Pragma": "no-cache",
+            "X-PDF-Renderer": renderer,
         },
     )
 

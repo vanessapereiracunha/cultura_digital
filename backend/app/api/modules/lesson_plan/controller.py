@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from functools import partial
 from io import BytesIO
 
+import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
@@ -119,7 +121,9 @@ async def set_lesson_plan_status(plan_id: str, payload: UpdateStatusPayload, htt
 async def download_lesson_plan(plan_id: str, http_request: Request):
     requester = get_requester_context(http_request)
     _ensure_lesson_plan_access(requester, plan_id)
-    pdf_bytes, filename = get_lesson_plan_pdf(plan_id, requester_municipality_id=requester.get("municipalityId"))
+    pdf_bytes, filename, renderer = await anyio.to_thread.run_sync(
+        partial(get_lesson_plan_pdf, plan_id, requester_municipality_id=requester.get("municipalityId"))
+    )
     return StreamingResponse(
         BytesIO(pdf_bytes),
         media_type="application/pdf",
@@ -127,5 +131,6 @@ async def download_lesson_plan(plan_id: str, http_request: Request):
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
             "Pragma": "no-cache",
+            "X-PDF-Renderer": renderer,
         },
     )

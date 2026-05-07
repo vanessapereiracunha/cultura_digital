@@ -290,7 +290,7 @@ def set_lesson_plan_status_data(plan_id: str, status: str) -> dict:
     return {"updated": True, "id": plan_id, "status": status}
 
 
-def get_lesson_plan_pdf(plan_id: str, requester_municipality_id: str | None = None) -> tuple[bytes, str]:
+def get_lesson_plan_pdf(plan_id: str, requester_municipality_id: str | None = None) -> tuple[bytes, str, str]:
     row = MaterialsPersistence.get_lesson_plan_by_id(plan_id)
     if not row:
         raise AppError("Plano de aula não encontrado", status_code=404, error_code="NOT_FOUND")
@@ -321,7 +321,5 @@ def get_lesson_plan_pdf(plan_id: str, requester_municipality_id: str | None = No
 
     letterhead_path = get_letterhead_local_path(municipality_id)
 
-    return (
-        lesson_plan_to_pdf_bytes(content, letterhead_path=letterhead_path, logo_path=None),
-        f"plano_aula_{plan_id}.pdf",
-    )
+    pdf_bytes, renderer = lesson_plan_to_pdf_bytes(content, letterhead_path=letterhead_path, logo_path=None)
+    return (pdf_bytes, f"plano_aula_{plan_id}.pdf", renderer)

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import concurrent.futures
 import html as html_lib
+import os
 import re
 import sys
 from pathlib import Path
@@ -70,7 +72,7 @@ def _file_to_data_url(path: str | None) -> str | None:
     return f"data:{mime};base64,{b64}"
 
 
-def _render_html_to_pdf_bytes(html_content: str) -> bytes:
+def _render_html_to_pdf_bytes_sync(html_content: str) -> bytes:
     _ensure_playwright_subprocess_support()
     try:
         from playwright.sync_api import sync_playwright
@@ -103,6 +105,22 @@ def _render_html_to_pdf_bytes(html_content: str) -> bytes:
     if not isinstance(pdf_bytes, (bytes, bytearray)):
         raise RuntimeError("Falha ao gerar PDF")
     return bytes(pdf_bytes)
+
+
+def _render_html_to_pdf_bytes(html_content: str) -> bytes:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return _render_html_to_pdf_bytes_sync(html_content)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_render_html_to_pdf_bytes_sync, html_content)
+        return future.result()
+
+
+def _allow_fpdf_fallback() -> bool:
+    raw = (os.getenv("MATERIAL_PDF_ALLOW_FPDF_FALLBACK") or "").strip().lower()
+    return raw in {"1", "true", "yes", "y", "on"}
 
 
 def _build_location_line(municipality_name: Any, municipality_state: Any) -> str:
@@ -209,9 +227,17 @@ def _activity_questions_to_html(questions: list[Any]) -> str:
     return "\n".join(q_blocks)
 
 
-def _activity_answer_key_placeholders(question_count: int) -> tuple[str, str]:
-    th = "".join([f"          <th>{i}</th>" for i in range(1, max(0, question_count) + 1)])
-    td = "".join(["          <td></td>" for _ in range(max(0, question_count))])
+def _activity_answer_key_placeholders(questions: list[Any]) -> tuple[str, str]:
+    valid = [q for q in questions if isinstance(q, dict)]
+    th = "".join([f"          <th>{i}</th>" for i in range(1, len(valid) + 1)])
+
+    answers: list[str] = []
+    for q in valid:
+        alternatives = _normalize_alternatives(list(q.get("alternativas") or []))
+        correct_letter = _resolve_correct_letter(q.get("correta"), alternatives)
+        answers.append("" if correct_letter == "-" else correct_letter)
+
+    td = "".join([f"          <td>{_escape_html(a)}</td>" for a in answers])
     return th, td
 
 
@@ -225,8 +251,7 @@ def _render_activity_template_html(content: dict, letterhead_path: str | None) -
 
     questions = list(content.get("questions") or [])
     q_html = _activity_questions_to_html(questions)
-    count = len([q for q in questions if isinstance(q, dict)])
-    th, td = _activity_answer_key_placeholders(count)
+    th, td = _activity_answer_key_placeholders(questions)
 
     letterhead_url = _file_to_data_url(letterhead_path) or ""
 
@@ -502,12 +527,22 @@ def lesson_plan_to_pdf_bytes(
     content: dict,
     letterhead_path: str | None = None,
     logo_path: str | None = None,
-) -> bytes:
+) -> tuple[bytes, str]:
     try:
         html_content = _render_lesson_plan_template_html(content, letterhead_path=letterhead_path)
-        return _render_html_to_pdf_bytes(html_content)
-    except Exception:
-        return _lesson_plan_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path)
+        return _render_html_to_pdf_bytes(html_content), "html-playwright"
+    except Exception as exc:
+        if _allow_fpdf_fallback():
+            return (
+                _lesson_plan_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path),
+                "fpdf",
+            )
+        raise RuntimeError(
+            "Falha ao exportar PDF com o template HTML (Playwright). "
+            "Para usar o layout antigo (FPDF) defina MATERIAL_PDF_ALLOW_FPDF_FALLBACK=1. "
+            "Erro original: "
+            f"{type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def _activity_to_pdf_bytes_fpdf(
@@ -572,12 +607,22 @@ def activity_to_pdf_bytes(
     content: dict,
     letterhead_path: str | None = None,
     logo_path: str | None = None,
-) -> bytes:
+) -> tuple[bytes, str]:
     try:
         html_content = _render_activity_template_html(content, letterhead_path=letterhead_path)
-        return _render_html_to_pdf_bytes(html_content)
-    except Exception:
-        return _activity_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path)
+        return _render_html_to_pdf_bytes(html_content), "html-playwright"
+    except Exception as exc:
+        if _allow_fpdf_fallback():
+            return (
+                _activity_to_pdf_bytes_fpdf(content, letterhead_path=letterhead_path, logo_path=logo_path),
+                "fpdf",
+            )
+        raise RuntimeError(
+            "Falha ao exportar PDF com o template HTML (Playwright). "
+            "Para usar o layout antigo (FPDF) defina MATERIAL_PDF_ALLOW_FPDF_FALLBACK=1. "
+            "Erro original: "
+            f"{type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def letterhead_template_to_pdf_bytes() -> bytes:

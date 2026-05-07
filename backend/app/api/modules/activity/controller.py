@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from functools import partial
 from io import BytesIO
 
+import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
@@ -133,7 +135,9 @@ async def set_activity_status(activity_id: str, payload: UpdateStatusPayload, ht
 async def download_activity(activity_id: str, http_request: Request):
     requester = get_requester_context(http_request)
     _ensure_activity_access(requester, activity_id)
-    pdf_bytes, filename = get_activity_pdf(activity_id, requester_municipality_id=requester.get("municipalityId"))
+    pdf_bytes, filename, renderer = await anyio.to_thread.run_sync(
+        partial(get_activity_pdf, activity_id, requester_municipality_id=requester.get("municipalityId"))
+    )
     return StreamingResponse(
         BytesIO(pdf_bytes),
         media_type="application/pdf",
@@ -141,5 +145,6 @@ async def download_activity(activity_id: str, http_request: Request):
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
             "Pragma": "no-cache",
+            "X-PDF-Renderer": renderer,
         },
     )
